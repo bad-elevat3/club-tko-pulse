@@ -1,5 +1,5 @@
-import { motion, type Variants } from "framer-motion";
-import type { ReactNode } from "react";
+import { motion, useInView, type Variants } from "framer-motion";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 const variants: Variants = {
   hidden: { opacity: 0, y: 24 },
@@ -21,22 +21,24 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   );
 }
 
-export function Counter({ to, suffix = "" }: { to: number; suffix?: string }) {
-  return (
-    <motion.span
-      initial={{ opacity: 0 }}
-      whileInView={{ opacity: 1 }}
-      viewport={{ once: true }}
-      transition={{ duration: 0.4 }}
-    >
-      <motion.span
-        initial={{ count: 0 } as any}
-        whileInView={{ count: to } as any}
-        viewport={{ once: true }}
-        transition={{ duration: 1.6, ease: "easeOut" }}
-      >
-        {(v: any) => `${Math.round((v as any).count ?? to).toLocaleString()}${suffix}`}
-      </motion.span>
-    </motion.span>
-  );
+export function Counter({ to, suffix = "", duration = 1600 }: { to: number; suffix?: string; duration?: number }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, amount: 0.4 });
+  const [n, setN] = useState(0);
+
+  useEffect(() => {
+    if (!inView) return;
+    const start = performance.now();
+    let raf = 0;
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setN(Math.round(to * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, to, duration]);
+
+  return <span ref={ref}>{n.toLocaleString()}{suffix}</span>;
 }
